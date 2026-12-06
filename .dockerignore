@@ -1,0 +1,16 @@
+node_modules
+.env
+.env.*
+!.env.example
+.git
+.github
+.vscode
+.idea
+.DS_Store
+data
+uploads
+dist
+README.md
+CONTRIBUTING.md
+SECURITY.md
+LICENSE

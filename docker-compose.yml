@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vendedor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vendedor_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-vendedor_prime}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vendedor} -d ${POSTGRES_DB:-vendedor_prime}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3001}:3001"
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vendedor}:${POSTGRES_PASSWORD:-vendedor_dev}@postgres:5432/${POSTGRES_DB:-vendedor_prime}?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3001}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      LOCAL_STORAGE_DIR: /app/data/uploads
+      BUNNY_STORAGE_ZONE: ${BUNNY_STORAGE_ZONE:-}
+      BUNNY_API_KEY: ${BUNNY_API_KEY:-}
+      BUNNY_STORAGE_ENDPOINT: ${BUNNY_STORAGE_ENDPOINT:-https://br.storage.bunnycdn.com}
+      BUNNY_CDN_URL: ${BUNNY_CDN_URL:-}
+      AI_INTEGRATIONS_ANTHROPIC_API_KEY: ${AI_INTEGRATIONS_ANTHROPIC_API_KEY:-}
+      FINN_PASSWORD: ${FINN_PASSWORD:-}
+      MCP_OPENFINANCE_TRANSPORT: ${MCP_OPENFINANCE_TRANSPORT:-mcp}
+      MCP_OPENFINANCE_JWT: ${MCP_OPENFINANCE_JWT:-}
+      MCP_OPENFINANCE_MCP_URL: ${MCP_OPENFINANCE_MCP_URL:-}
+      MCP_OPENFINANCE_API_KEY: ${MCP_OPENFINANCE_API_KEY:-}
+      MCP_OPENFINANCE_BASE_URL: ${MCP_OPENFINANCE_BASE_URL:-}
+      OPENFINANCE_SYNC_DEFAULT_DAYS: ${OPENFINANCE_SYNC_DEFAULT_DAYS:-90}
+      AMAZON_SP_ENCRYPTION_KEY: ${AMAZON_SP_ENCRYPTION_KEY:-}
+    volumes:
+      - uploads_data:/app/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3001/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  postgres_data:
+  uploads_data:

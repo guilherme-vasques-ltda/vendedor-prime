@@ -1,0 +1,92 @@
+import { calcularCustosItemNFe, buscarAliquotasTributarias, resolverProdutoParaNFe } from './helpers.js';
+import { manageEstoqueMovimento, fecharPeriodoEstoque, reabrirPeriodoEstoque, transferirEstoque } from './estoque.js';
+import { lancarEstoqueNFe, lancarEstoqueSaidaNFe, lancarEstoqueDevolucaoNFe, estornarEstoqueNFe, estornarEstoqueSaidaNFe, estornarEstoqueDevolucaoNFe } from './nfe-estoque.js';
+import { manageLancamentos, manageEmprestimos, lancarContasPagarNFe, estornarContasPagarNFe, manageRotativo, getCartoesResumo, getCartaoDetalhes, manageCartaoCredito, setContaPadrao, removeContaPadrao, setCategoriaCmv, getCategoriaCmv } from './financeiro.js';
+import { getDashboardData, getFluxoCaixaReport, getContas, getRelatorioDRE, getRelatorioDREMensal, getRelatorioDespesasCategoria, getRelatorioReceitasCliente, getAtivoDetalhes, getBalancoPatrimonial, getRelatorioVendas, getProjecaoFluxoCaixa } from './relatorios.js';
+import { managePatrimonio, calculateDepreciation, criarAtivosFromNFe } from './patrimonio.js';
+import { manageTeam, manageDreStructure, resetCategoriasToStandard } from './gestao.js';
+import { recalcFinimpSaldos, syncEncargosRecords, manageFinimp } from './finimp.js';
+import { lancarTransferenciaSimbolica, estornarTransferenciaSimbolica, excluirCanceladas } from './nfe-helpers.js';
+import { autoRegisterSupplierItems, autoRegisterSupplierFromNFe } from '../routes/nfe.js';
+import { registrarBaixaPorPerda, getHistoricoPerdas, previewEstornoPerda, criarInventario, registrarContagem, apurarInventario, finalizarInventario, cancelarInventario, getInventarioDetalhes, listarInventarios } from './perdas-inventario.js';
+
+const FUNCTIONS = {
+  manageLancamentos,
+  getDashboardData,
+  getFluxoCaixaReport,
+  getContas,
+  getRelatorioDRE,
+  getRelatorioDREMensal,
+  getRelatorioDespesasCategoria,
+  getRelatorioReceitasCliente,
+  getAtivoDetalhes,
+  getBalancoPatrimonial,
+  manageEmprestimos,
+  managePatrimonio,
+  manageTeam,
+  manageDreStructure,
+  calculateDepreciation,
+  manageFinimp,
+  lancarEstoqueNFe,
+  estornarEstoqueNFe,
+  estornarEstoqueSaidaNFe,
+  estornarEstoqueDevolucaoNFe,
+  manageEstoqueMovimento,
+  fecharPeriodoEstoque,
+  reabrirPeriodoEstoque,
+  transferirEstoque,
+  estornarContasPagarNFe,
+  criarAtivosFromNFe,
+  lancarEstoqueSaidaNFe,
+  lancarEstoqueDevolucaoNFe,
+  lancarContasPagarNFe,
+  lancarTransferenciaSimbolica,
+  manageRotativo,
+  getCartoesResumo,
+  getCartaoDetalhes,
+  manageCartaoCredito,
+  setContaPadrao,
+  removeContaPadrao,
+  setCategoriaCmv,
+  getCategoriaCmv,
+  registrarBaixaPorPerda,
+  getHistoricoPerdas,
+  previewEstornoPerda,
+  criarInventario,
+  registrarContagem,
+  apurarInventario,
+  finalizarInventario,
+  cancelarInventario,
+  getInventarioDetalhes,
+  listarInventarios,
+  getRelatorioVendas,
+  getProjecaoFluxoCaixa,
+  estornarTransferenciaSimbolica,
+  excluirCanceladas,
+  resetCategoriasToStandard,
+};
+
+export {
+  FUNCTIONS,
+  calcularCustosItemNFe,
+  buscarAliquotasTributarias,
+  resolverProdutoParaNFe,
+  autoRegisterSupplierItems,
+  autoRegisterSupplierFromNFe,
+  recalcFinimpSaldos,
+  syncEncargosRecords,
+  lancarEstoqueNFe,
+  estornarEstoqueNFe,
+  estornarEstoqueSaidaNFe,
+  estornarEstoqueDevolucaoNFe,
+  manageEstoqueMovimento,
+  fecharPeriodoEstoque,
+  reabrirPeriodoEstoque,
+  transferirEstoque,
+  estornarContasPagarNFe,
+  criarAtivosFromNFe,
+  lancarEstoqueSaidaNFe,
+  lancarEstoqueDevolucaoNFe,
+  lancarContasPagarNFe,
+  lancarTransferenciaSimbolica,
+};
