@@ -1,3 +1,5 @@
+import { Component, Suspense } from 'react';
+import { SpinnerPage } from '@/components/ui/Spinner';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -16,6 +18,24 @@ const MainPage = mainPageKey ? Pages[mainPageKey] : <></>;
 const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   <Layout currentPageName={currentPageName}>{children}</Layout>
   : <>{children}</>;
+
+class LimiteDePagina extends Component {
+  state = { falhou: false };
+
+  static getDerivedStateFromError() {
+    return { falhou: true };
+  }
+
+  render() {
+    if (!this.state.falhou) return this.props.children;
+    return (
+      <main role="alert" className="min-h-screen grid place-content-center text-center gap-4 p-6">
+        <p>Não foi possível abrir a página. Verifique sua conexão e tente de novo.</p>
+        <button className="underline" onClick={() => window.location.reload()}>Recarregar página</button>
+      </main>
+    );
+  }
+}
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated } = useAuth();
@@ -63,7 +83,13 @@ function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/*" element={<AuthenticatedApp />} />
+            <Route path="/*" element={
+            <LimiteDePagina>
+              <Suspense fallback={<SpinnerPage />}>
+                <AuthenticatedApp />
+              </Suspense>
+            </LimiteDePagina>
+          } />
           </Routes>
         </Router>
         <Toaster />
