@@ -189,7 +189,25 @@ async function calculateDepreciation(body) {
     [assetIds]
   )).rows;
 
-  const existingSet = new Set(existingDeps.map(d => `${d.ativo_id}_${format(new Date(d.data_referencia), 'yyyy-MM-dd')}`));
+  // O acumulado usa a quantidade de registros, mesmo quando duas datas coincidem.
+  const existingByAsset = new Map();
+  const referenceDates = new Map();
+  for (const { ativo_id, data_referencia } of existingDeps) {
+    let history = existingByAsset.get(ativo_id);
+    if (!history) {
+      history = { count: 0, dates: new Set() };
+      existingByAsset.set(ativo_id, history);
+    }
+    let date = referenceDates.get(data_referencia);
+    if (!date) {
+      date = format(new Date(data_referencia), 'yyyy-MM-dd');
+      referenceDates.set(data_referencia, date);
+    }
+    history.dates.add(date);
+    history.count++;
+  }
+  // Ativos com a mesma competência compartilham a data já formatada.
+  const monthlyDates = new Map();
 
   const today = new Date();
   const currentMonthStart = startOfMonth(today);
@@ -224,17 +242,18 @@ async function calculateDepreciation(body) {
           asset.vida_util_meses
         );
 
-        const existingTotal = existingDeps
-          .filter(d => d.ativo_id === asset.id)
-          .length * monthlyValue;
-        let accumulatedDep = existingTotal;
+        const history = existingByAsset.get(asset.id);
+        let accumulatedDep = (history?.count || 0) * monthlyValue;
+        const firstMonth = depStartDate.getFullYear() * 12 + depStartDate.getMonth();
 
         for (let m = 0; m < totalMonths; m++) {
-          const monthDate = addMonths(depStartDate, m);
-          const competencyDate = format(monthDate, 'yyyy-MM-dd');
-          const key = `${asset.id}_${competencyDate}`;
-
-          if (existingSet.has(key)) continue;
+          const month = firstMonth + m;
+          let competencyDate = monthlyDates.get(month);
+          if (!competencyDate) {
+            competencyDate = format(addMonths(depStartDate, m), 'yyyy-MM-dd');
+            monthlyDates.set(month, competencyDate);
+          }
+          if (history?.dates.has(competencyDate)) continue;
 
           const isLastMonth = m === asset.vida_util_meses - 1;
           let depValue = isLastMonth
