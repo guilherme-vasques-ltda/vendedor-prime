@@ -25,6 +25,7 @@
     "server": "node --env-file=.env server/index.js",
     "build": "vite build",
     "lint": "eslint . --quiet",
+    "lint:local": "eslint . --quiet --cache --cache-strategy content --cache-location node_modules/.cache/vendedor/eslint",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
     "test": "JWT_SECRET=test-secret node --test server/utils/*.test.js server/routes/*.test.js server/services/**/*.test.js",
