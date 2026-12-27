@@ -94,7 +94,7 @@ setInterval(() => {
   for (const [token, action] of pendingActions) {
     if (now > action.expiresAt) pendingActions.delete(token);
   }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref();
 
 const SKILL_NAMES = [
   'especialista-balanco-patrimonial',

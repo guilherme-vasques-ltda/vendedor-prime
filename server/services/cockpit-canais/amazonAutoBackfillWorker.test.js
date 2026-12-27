@@ -105,3 +105,24 @@ test('worker applies quota backoff and moves to the next account', async () => {
 
   assert.deepEqual(calls, ['account-1', 'account-2', 'account-1']);
 });
+
+test('stop cancela o intervalo e aguarda a importação em andamento', async () => {
+  let finish, started;
+  const gate = new Promise(resolve => { finish = resolve; });
+  const entered = new Promise(resolve => { started = resolve; });
+  let cancelled = false;
+  const worker = createAmazonHistoricalBackfillWorker({
+    repository: createRepository([{ id: 'a', empresa_id: 'e' }]),
+    env: { COCKPIT_CANAIS_AUTO_BACKFILL_ENABLED: 'true' },
+    setIntervalFn: () => 7,
+    clearIntervalFn: timer => { cancelled = timer === 7; },
+    runBackfill: () => { started(); return gate; },
+    logger: {},
+  });
+  worker.start();
+  await entered;
+  const pending = worker.stop();
+  assert.equal(cancelled, true);
+  finish({ status: 'success' });
+  assert.equal((await pending).status, 'ran');
+});
