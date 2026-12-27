@@ -1,3 +1,4 @@
+import { stopSignal } from './utils/stopSignal.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -7,6 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 
+import { createShutdown } from './utils/shutdown.js';
 import { runMigrations } from './migrations.js';
 import { authMiddleware } from './utils/auth.js';
 
@@ -32,11 +34,6 @@ import { startAmazonHistoricalBackfillWorker } from './services/cockpit-canais/a
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-let migrationsOk = false;
-const migrationsReady = runMigrations()
-  .then(() => { migrationsOk = true; })
-  .catch(err => console.error('Migration error:', err));
 
 const ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
@@ -145,10 +142,17 @@ app.use((err, req, res, next) => {
   });
 });
 
-const PORT = process.env.PORT || 3001;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Server running on port ${PORT}`);
-  migrationsReady.then(() => {
-    if (migrationsOk) startAmazonHistoricalBackfillWorker();
+if (!stopSignal.aborted) {
+  const migrationsReady = runMigrations()
+    .then(() => true)
+    .catch(err => {
+      console.error('Migration error:', err);
+      return false;
+    });
+  const port = process.env.PORT || 3001;
+  const server = app.listen(port, '0.0.0.0', () => {
+    console.log(`Server running on port ${port}`);
   });
-});
+  const shutdown = createShutdown(server, pool, migrationsReady, startAmazonHistoricalBackfillWorker);
+  stopSignal.addEventListener('abort', shutdown, { once: true });
+}

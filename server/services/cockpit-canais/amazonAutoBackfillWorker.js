@@ -51,7 +51,7 @@ function createAmazonHistoricalBackfillWorker({
 } = {}) {
   const config = readAmazonAutoBackfillConfig(env);
   const backoffUntil = new Map();
-  let running = false;
+  let running = null;
   let nextIndex = 0;
   let timer = null;
 
@@ -84,7 +84,15 @@ function createAmazonHistoricalBackfillWorker({
     if (!config.enabled) return { status: 'disabled' };
     if (running) return { status: 'skipped', reason: 'already_running' };
 
-    running = true;
+    running = processNextAccount();
+    try {
+      return await running;
+    } finally {
+      running = null;
+    }
+  }
+
+  async function processNextAccount() {
     let account = null;
     try {
       const accounts = await repository.listHistoricalBackfillAccounts({
@@ -115,8 +123,6 @@ function createAmazonHistoricalBackfillWorker({
       if (account) setBackoff(account, config.errorBackoffMs);
       logger.warn?.(`[cockpit-canais] Auto backfill falhou: ${err.message}`);
       return { status: 'error', error: err.message };
-    } finally {
-      running = false;
     }
   }
 
@@ -137,6 +143,7 @@ function createAmazonHistoricalBackfillWorker({
   function stop() {
     if (timer) clearIntervalFn(timer);
     timer = null;
+    return running;
   }
 
   return { runOnce, start, stop, config };
