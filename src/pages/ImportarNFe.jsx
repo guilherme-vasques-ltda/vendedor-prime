@@ -26,6 +26,7 @@ import NfeDefaultsDialog from '@/components/nfe/NfeDefaultsDialog';
 import PatrimonioFromNFeDialog from '@/components/nfe/PatrimonioFromNFeDialog';
 import NotaDetail from '@/components/nfe/NotaDetail';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { consultaStatusNFe } from '@/components/nfe/statusNotas';
 import { formatBRL, formatDate } from '@/components/nfe/nfe-helpers';
 
 const MONTH_NAMES = ['Todos', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -278,37 +279,15 @@ export default function ImportarNFe() {
     enabled: !!empresaId,
   });
 
-  const { data: nfeLancamentosMap } = useQuery({
-    queryKey: ['nfe-lancamentos-map', empresaId],
-    queryFn: async () => {
-      const res = await fetch(`/api/nfe-lancamentos-status?empresa_id=${empresaId}`, { credentials: 'include' });
-      if (!res.ok) return {};
-      return res.json();
-    },
-    enabled: !!empresaId,
-  });
-
-  const { data: nfePatrimonioMap } = useQuery({
-    queryKey: ['nfe-patrimonio-map', empresaId],
-    queryFn: async () => {
-      if (!empresaId) return {};
-      const res = await fetch(`/api/nfe-patrimonio-status?empresa_id=${empresaId}`, { credentials: 'include' });
-      if (!res.ok) return {};
-      return res.json();
-    },
-    enabled: !!empresaId,
-  });
-
-  const { data: nfeEstoqueMap } = useQuery({
-    queryKey: ['nfe-estoque-map', empresaId],
-    queryFn: async () => {
-      if (!empresaId) return {};
-      const res = await fetch(`/api/nfe-estoque-status?empresa_id=${empresaId}`, { credentials: 'include' });
-      if (!res.ok) return {};
-      return res.json();
-    },
-    enabled: !!empresaId,
-  });
+  const idsVisiveis = notas.map(nota => nota.id);
+  const lancamentos = useQuery(consultaStatusNFe('lancamentos', empresaId, idsVisiveis, lancamentoDialog?.id));
+  const patrimonio = useQuery(consultaStatusNFe('patrimonio', empresaId, idsVisiveis));
+  const estoque = useQuery(consultaStatusNFe('estoque', empresaId, idsVisiveis));
+  const nfeLancamentosMap = lancamentos.data;
+  const nfePatrimonioMap = patrimonio.data;
+  const nfeEstoqueMap = estoque.data;
+  const statusPendentes = [lancamentos, patrimonio, estoque].filter(consulta => !consulta.data);
+  const erroStatus = statusPendentes.some(consulta => consulta.isError);
 
   const { data: periodosFechados = [] } = useQuery({
     queryKey: ['estoque-fechamentos', empresaId],
@@ -1628,6 +1607,14 @@ export default function ImportarNFe() {
                     )}
                   </div>
                 )}
+                {notas.length > 0 && erroStatus && (
+                  <div role="alert" className="p-3 text-sm text-red-700">
+                    Não foi possível consultar a situação das notas.{' '}
+                    <button type="button" className="underline" onClick={() => statusPendentes.forEach(consulta => consulta.refetch())}>
+                      Tentar novamente
+                    </button>
+                  </div>
+                )}
                 {loadingNotas ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="w-6 h-6 animate-spin text-brand" />
@@ -1799,6 +1786,10 @@ export default function ImportarNFe() {
                                 <Badge variant="outline" className="border-slate-300 bg-slate-100 text-slate-500 gap-1 whitespace-nowrap">
                                   <Lock className="w-3 h-3" /> Período Fechado
                                 </Badge>
+                              ) : erroStatus ? (
+                                <span className="text-xs">Indisponível</span>
+                              ) : statusPendentes.length ? (
+                                <Loader2 aria-label="Consultando situação da nota" className="h-4 w-4 animate-spin" />
                               ) : (
                                 <div className="flex items-center gap-0.5">
                                   {nota.classificacao === 'entrada' && (() => {
