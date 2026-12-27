@@ -6,7 +6,23 @@ import { safeErr } from '../utils/errors.js';
 
 const router = express.Router();
 
-router.get('/nfe-lancamentos-status', authMiddleware, async (req, res) => {
+// Omitir ids preserva a consulta completa dos clientes antigos. Um filtro
+// vazio ou inválido nunca deve virar uma leitura de toda a empresa.
+function filtrarNotas(req, res, next) {
+  const raw = req.query.ids;
+  if (raw === undefined) {
+    res.locals.notaIds = null;
+    return next();
+  }
+  const ids = typeof raw === 'string' ? raw.split(',') : [];
+  if (!ids.length || ids.length > 100 || ids.some(id => !id.trim())) {
+    return res.status(400).json({ error: 'Informe de 1 a 100 IDs de notas fiscais.' });
+  }
+  res.locals.notaIds = ids;
+  next();
+}
+
+router.get('/nfe-lancamentos-status', authMiddleware, filtrarNotas, async (req, res) => {
   try {
     const allowedIds = await getUserAllowedEmpresaIds(req.user.email);
     const empresaId = req.query.empresa_id;
@@ -19,8 +35,9 @@ router.get('/nfe-lancamentos-status', authMiddleware, async (req, res) => {
               COUNT(*) FILTER (WHERE status = 'pago') as pagos
        FROM lancamentos 
        WHERE nota_fiscal_id IS NOT NULL AND empresa_id = $1
+       AND ($2::text[] IS NULL OR nota_fiscal_id = ANY($2))
        GROUP BY nota_fiscal_id`,
-      [empresaId]
+      [empresaId, res.locals.notaIds]
     );
     const map = {};
     rows.forEach(r => {
@@ -99,7 +116,7 @@ router.get('/nfe-cards-status', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/nfe-patrimonio-status', authMiddleware, async (req, res) => {
+router.get('/nfe-patrimonio-status', authMiddleware, filtrarNotas, async (req, res) => {
   try {
     const allowedIds = await getUserAllowedEmpresaIds(req.user.email);
     const empresaId = req.query.empresa_id;
@@ -110,8 +127,9 @@ router.get('/nfe-patrimonio-status', authMiddleware, async (req, res) => {
       `SELECT nota_fiscal_id, COUNT(*)::int as total
        FROM patrimonio_ativos
        WHERE nota_fiscal_id IS NOT NULL AND empresa_id = $1
+       AND ($2::text[] IS NULL OR nota_fiscal_id = ANY($2))
        GROUP BY nota_fiscal_id`,
-      [empresaId]
+      [empresaId, res.locals.notaIds]
     );
     const map = {};
     rows.forEach(r => {
@@ -124,7 +142,7 @@ router.get('/nfe-patrimonio-status', authMiddleware, async (req, res) => {
   }
 });
 
-router.get('/nfe-estoque-status', authMiddleware, async (req, res) => {
+router.get('/nfe-estoque-status', authMiddleware, filtrarNotas, async (req, res) => {
   try {
     const empresaId = req.query.empresa_id;
     if (!empresaId) return res.status(400).json({ error: 'empresa_id required' });
@@ -133,8 +151,10 @@ router.get('/nfe-estoque-status', authMiddleware, async (req, res) => {
       return res.status(403).json({ error: 'Acesso negado a esta empresa' });
     }
     const { rows } = await pool.query(
-      `SELECT DISTINCT nota_fiscal_id, tipo FROM estoque_movimentacoes WHERE empresa_id = $1 AND tipo IN ('entrada', 'saida_nfe', 'transferencia_saida', 'entrada_devolucao')`,
-      [empresaId]
+      `SELECT DISTINCT nota_fiscal_id, tipo FROM estoque_movimentacoes
+       WHERE empresa_id = $1 AND ($2::text[] IS NULL OR nota_fiscal_id = ANY($2))
+       AND tipo IN ('entrada', 'saida_nfe', 'transferencia_saida', 'entrada_devolucao')`,
+      [empresaId, res.locals.notaIds]
     );
     const map = {};
     rows.forEach(r => {
