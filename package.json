@@ -27,6 +27,7 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
+    "typecheck:watch": "tsc -p ./jsconfig.json --watch --noEmit --preserveWatchOutput",
     "test": "JWT_SECRET=test-secret node --test server/utils/*.test.js server/routes/*.test.js server/services/**/*.test.js",
     "preview": "vite preview"
   },
