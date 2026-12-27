@@ -1,7 +1,7 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { XMLParser } from 'fast-xml-parser';
-import { pool } from '../utils/db.js';
+import { pool, ALLOWED_COLUMNS } from '../utils/db.js';
 import { authMiddleware } from '../utils/auth.js';
 import { getUserAllowedEmpresaIds } from './entities.js';
 import { safeErr } from '../utils/errors.js';
@@ -575,9 +575,18 @@ router.get('/nfe', authMiddleware, async (req, res) => {
       return res.status(403).json({ error: 'Acesso negado' });
     }
 
-    const limit = parseInt(limitParam, 10) || 50;
+    const idsOnly = req.query.ids_only === 'true';
+    const requested = parseInt(limitParam, 10) || 50;
+    const limit = idsOnly ? Math.min(requested, 99999) : requested;
     const page = parseInt(pageParam, 10) || 1;
     const offset = (page - 1) * limit;
+    const sort = _sort || '-dh_emi';
+    const desc = typeof sort === 'string' && sort.startsWith('-');
+    const column = desc ? sort.slice(1) : sort;
+    if (!ALLOWED_COLUMNS.notas_fiscais.includes(column) || limit < 1 || page < 1 || !Number.isSafeInteger(offset)) {
+      return res.status(400).json({ error: 'Ordenação ou paginação inválida.' });
+    }
+    const direction = desc ? 'DESC' : 'ASC';
 
     const conditions = ['nf.empresa_id = $1'];
     const values = [empresa_id];
@@ -669,6 +678,22 @@ router.get('/nfe', authMiddleware, async (req, res) => {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
+    // A seleção em lote só precisa dos IDs. Use o mesmo filtro e desempate
+    // da listagem e conte todas as correspondências, até em uma página vazia.
+    if (idsOnly) {
+      const { rows: [result] } = await pool.query(
+        `WITH filtradas AS (
+           SELECT nf.id, nf."${column}" AS ordem FROM notas_fiscais nf ${whereClause}
+         ), pagina AS (
+           SELECT id FROM filtradas ORDER BY ordem ${direction}, id LIMIT $${idx} OFFSET $${idx + 1}
+         )
+         SELECT (SELECT COUNT(*)::int FROM filtradas) AS total, COALESCE(json_agg(id), '[]') AS ids
+         FROM pagina`,
+        [...values, limit, offset]
+      );
+      return res.json({ ...result, page, limit, totalPages: Math.ceil(result.total / limit) });
+    }
+
     const countSql = `SELECT COUNT(*) as total, 
       COALESCE(SUM(CASE WHEN nf.classificacao = 'entrada' THEN nf.total_vnf ELSE 0 END), 0) as total_entrada, 
       COALESCE(SUM(CASE WHEN nf.classificacao = 'saida' THEN nf.total_vnf ELSE 0 END), 0) as total_saida, 
@@ -742,17 +767,8 @@ router.get('/nfe', authMiddleware, async (req, res) => {
       ELSE false END as has_kit
       FROM notas_fiscais nf ${whereClause}`;
 
-    if (_sort) {
-      const desc = _sort.startsWith('-');
-      const col = desc ? _sort.slice(1) : _sort;
-      sql += ` ORDER BY nf."${col}" ${desc ? 'DESC' : 'ASC'}`;
-    } else {
-      sql += ` ORDER BY nf.dh_emi DESC`;
-    }
-
-    sql += ` LIMIT ${limit} OFFSET ${offset}`;
-
-    const { rows } = await pool.query(sql, values);
+    sql += ` ORDER BY nf."${column}" ${direction}, nf.id LIMIT $${idx} OFFSET $${idx + 1}`;
+    const { rows } = await pool.query(sql, [...values, limit, offset]);
     res.json({
       data: rows,
       total,

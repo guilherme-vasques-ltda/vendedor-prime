@@ -1,4 +1,5 @@
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
+import { selecaoCompleta } from '@/components/nfe/selecaoNotas';
 import { useEmpresa } from '@/components/context/EmpresaContext';
 import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -154,6 +155,7 @@ export default function ImportarNFe() {
       if (classificacao) params.append('classificacao', classificacao);
       if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());
       params.append('_sort', sortParam);
+      params.append('ids_only', 'true');
       params.append('_limit', '99999');
       params.append('_page', '1');
       if (filterYear > 0) params.append('_year', String(filterYear));
@@ -167,8 +169,12 @@ export default function ImportarNFe() {
       const res = await fetch(`/api/nfe?${params}`, { credentials: 'include' });
       if (!res.ok) throw new Error('Failed to fetch');
       const result = await res.json();
-      const allIds = (result.data || []).map(n => n.id);
-      setSelectedNotas(new Set(allIds));
+      const allIds = selecaoCompleta(result);
+      if (!allIds) {
+        toast.error('A seleção está incompleta. Restrinja os filtros antes de selecionar todas as notas.');
+        return;
+      }
+      setSelectedNotas(allIds);
       setAllFilterSelected(true);
     } catch (err) {
       toast.error('Erro ao selecionar todas as notas');
